@@ -28,6 +28,13 @@ const Planner = (() => {
   function validate(plan) {
     check(plan?.version===1 && Array.isArray(plan.terms) && Array.isArray(plan.items),'请选择从本应用导出的日程 JSON。');
     check(plan.terms.length>0 && plan.terms.every(t=>validDate(t?.start)), '备份缺少有效学期。');
+    if(plan.sync!==undefined){
+      const pending=plan.sync?.pending;
+      check(idOk(plan.sync?.head) && Array.isArray(pending) && pending.every(c=>
+        idOk(c?.id) && ['remove','restore','add','replace','date','time','location','title','priority','note','done'].includes(c.field)
+        && (c.field==='remove'?c.remote===null:c.remote?.id===c.id)
+      ),'备份中的同步记录不完整。');
+    }
     if(plan.training!==undefined) {
       const f=plan.training;
       check(Array.isArray(f?.days) && f.days.length===7 && f.days.every(d=>Number.isInteger(d.day)&&d.day>0&&d.day<8&&short(d.name,120)&&short(d.text,10000)) && short(f.rules,10000),'训练计划格式有误。');

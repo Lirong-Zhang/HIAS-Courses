@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>配对手机 · HIAS 课表</title>
+<script>
+  const pairing=location.hash.slice(5);
+  history.replaceState(null,'',location.pathname);
+  try{document.documentElement.dataset.theme=localStorage.hiasTheme==='dark'||(localStorage.hiasTheme!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches)?'dark':'light'}catch{}
+</script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="wrap" style="max-width:440px;margin:12vh auto">
+  <section class="single surface">
+    <h1>配对手机</h1>
+    <p class="hint" id="pairText">请使用安装课表时的浏览器。配对后，课表会自动接收这台 Mac 发来的更新。你在手机上写的内容不会回传。</p>
+    <p class="hint">两边改了同一处时，先保留手机上的值，由你决定怎么处理。请勿转发配对码。</p>
+    <button id="pair" class="primary full">配对并打开课表</button>
+    <p role="alert" class="hint" id="feedback"></p>
+    <a class="link" href="./">返回我的日程</a>
+  </section>
+</main>
+<script src="channel.js"></script>
+<script>
+const confirmPair=document.getElementById('pair'),feedback=document.getElementById('feedback');
+if(!pairing){confirmPair.disabled=true;feedback.textContent='请用这台 Mac 生成的完整配对码打开此页。'}
+confirmPair.onclick=async()=>{
+  confirmPair.disabled=true;feedback.textContent='正在验证配对码…';
+  try{
+    const key=await Channel.keyFor(pairing);
+    await Channel.pull(key);
+    await Channel.deviceKey(key);
+    localStorage.setItem('hias.paired','yes');
+    feedback.textContent='配对成功，正在更新课表…';
+    if('serviceWorker' in navigator){
+      const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>null);
+      if(reg){
+        await reg.update().catch(()=>{});
+        const active=reg.installing||reg.waiting;
+        if(active)await new Promise(resolve=>{
+          const timeout=setTimeout(resolve,8000);
+          active.addEventListener('statechange',()=>{
+            if(['activated','redundant'].includes(active.state)){clearTimeout(timeout);resolve()}
+          });
+        });
+      }
+    }
+    location.replace('./');
+  }catch(err){feedback.textContent=err.message;confirmPair.disabled=false}
+};
+</script>
+</body>
+</html>

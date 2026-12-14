@@ -30,12 +30,14 @@ try {theme(localStorage.hiasTheme)} catch {theme('auto')}
     <button id="weather" data-a="weather" aria-label="杭州天气"><span id="wxIcon"></span><span id="wxTemp">杭州</span></button>
     <nav class="desktop" aria-label="主菜单"></nav>
     <button class="icon" data-i="search" data-a="search" aria-label="搜索日程"></button>
-    <button class="icon" data-i="settings" data-a="settings" aria-label="设置与备份"></button>
+    <button id="syncIcon" class="icon" data-i="sync" data-a="sync" aria-label="配对与同步"></button>
+    <button class="icon desktop" data-i="settings" data-a="settings" aria-label="设置与备份"></button>
     <button class="primary desktop" data-a="new" data-i="plus">新建</button>
   </div>
 </header>
 <main class="wrap">
   <div id="notice" role="status" hidden></div>
+  <div id="conflicts"></div>
   <div id="toolbar"></div>
   <div id="content"></div>
 </main>
@@ -57,6 +59,10 @@ try {theme(localStorage.hiasTheme)} catch {theme('auto')}
 <script src="changes.js"></script>
 <script src="syllabus.js"></script>
 <script src="weather.js"></script>
+<script src="channel.js"></script>
+<script src="merge.js"></script>
+<script src="sync-ui.js"></script>
+<script src="quick.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VER='v16';
+const APP_VER='v17';
 const $=id=>document.getElementById(id);
 const {now,days,weekday,monday,first,month,termOn,periods,pad}=Planner;
 const W=['','周一','周二','周三','周四','周五','周六','周日'];
@@ -18,7 +18,9 @@ const symbols={
   settings:'M4 7h7m5 0h4M4 17h4m5 0h7M16 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M13 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  flag:'M5 21V4c6-4 8 4 15 0v10c-7 4-9-4-15 0',x:'M6 6l12 12M6 18 18 6',
+  sync:'M4 10a8 8 0 0 1 14-3l2 2M20 4v5h-5M20 14a8 8 0 0 1-14 3l-2-2M4 20v-5h5',
+  trash:'M3 6h18M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6',
+  x:'M6 6l12 12M6 18 18 6',
   expand:'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5',
   edit:'m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4',
   download:'M4 16v4h16v-4M12 3v12M7 10l5 5 5-5',upload:'M4 16v4h16v-4M12 15V3M7 8l5-5 5 5',
@@ -87,8 +89,9 @@ const shortName=e=>{
   return {nlp:'NLP',arch:'体系结构',db:'数据库',tennis:'网球',hpc:'并行计算',marx:'新中特',dialectic:'辩证法',startup:'创业融资'}[e.catalog]||e.title;
 };
 const tileName=e=>`<span class="compactTitle">${esc(shortName(e))}</span><span class="longTitle">${esc(e.title)}</span>`;
-const color=e=>seriesColor[e.catalog]||(e.kind==='course'?['sage','blue','violet','ochre','rose'][e.title.codePointAt(0)%5]:e.kind==='event'?'ochre':'rose');
-const priority=e=>e.priority?`<span class="priority p${e.priority}">${icon('flag')}${priorities[e.priority]}</span>`:'';
+const courseColor=e=>seriesColor[e.catalog]||(e.kind==='course'?['sage','blue','violet','ochre','rose'][e.title.codePointAt(0)%5]:e.kind==='event'?'ochre':'rose');
+const color=e=>(e.done?'finished':e.priority?'level'+e.priority:'level0');
+const priority=e=>e.priority?`<span class="priority">${priorities[e.priority]}</span>`:'';
 const relative=d=>d===today?'今天':d===days(today,1)?'明天':d===days(today,-1)?'昨天':md(d);
 const termLabel=d=>{const t=termOn(plan,d);return t?'第 '+t.week+' 周':''};
 function progress(e){
@@ -106,7 +109,7 @@ function nav(){
 }
 function render(){
   items=[...plan.items].sort(Planner.compare);
-  nav();
+  nav();showSyncState();
   $('toolbar').innerHTML='';
   if(page==='book')return renderBooks();
   if(page==='task')return renderTasks();
@@ -149,7 +152,7 @@ function hero(){
   }else if(e)state=e.date===date?'当日安排':relative(e.date)+' · '+dow(e.date);
   return button(e?'open':'new',`<span class="eyebrow"><i></i>${e?state:'自由时间'}</span>
     <strong>${e?esc(e.title):'暂无定时安排'}</strong>
-    <span class="heroMeta">${e?timeText(e)+(e.location?'　'+esc(e.location):''):'点此安排一件事'}</span>`,'hero',e?.id||'');
+    <span class="heroMeta">${e?timeText(e)+(e.location?'　'+esc(e.location):''):'点此安排一件事'}</span>`,'hero '+(e?.priority?color(e):''),e?.id||'');
 }
 function row(e,showDate=false){
   const p=periods(e),status=progress(e);
@@ -158,21 +161,25 @@ function row(e,showDate=false){
   return `<div class="entry ${color(e)} ${e.done?'done':''}">
     <div class="when"><b>${when}</b><small>${showDate?dow(e.date):e.end}</small></div>
     <div class="track"><i></i></div>
-    <div class="eventBox">
+    <div class="sweep">
+      <span aria-hidden="true" class="swipeAction complete">${icon('check')}${e.done?'取消':'完成'}</span>
+      <span aria-hidden="true" class="swipeAction remove">${icon('trash')}删除</span>
+      <div class="eventBox">
     ${e.kind==='task'?button('toggle',e.done?icon('check'):'','tick',e.id,`aria-label="${e.done?'取消完成':'完成'}${esc(e.title)}"`):''}
     ${button('open',`<strong>${esc(e.title)}</strong>${priority(e)}${meta?`<small>${esc(meta)}</small>`:''}
       ${e.note?`<span class="note">${esc(e.note)}</span>`:''}${status?`<small class="status">${status}</small>`:''}`,'info',e.id)}
-    </div></div>`;
+    </div></div></div>`;
 }
 function agenda(d){
   const list=on(d);
   return `<section class="agenda surface"><div class="heading"><h2>${d===today?'今日安排':md(d)+' '+dow(d)}</h2><span>${[termLabel(d),list.length+' 项'].filter(Boolean).join(' · ')}</span>${ib('new','plus','添加安排')}</div>
-  ${list.length?list.map(e=>row(e)).join(''):button('new','这一天还空着，点此添加安排','empty')}</section>`;
+  ${list.length?list.map(e=>row(e)).join(''):button('new','这一天还空着，点此添加安排','empty')}
+  ${list.length&&!pref('hias.swipes','')?button('gotIt','右滑完成　左滑删除　长按调优先级 '+icon('x'),'tip','', 'aria-label="收起手势提示"'):''}</section>`;
 }
 function important(){
   const list=items.filter(e=>!e.done && e.date!==date && ((e.date>=today && e.priority)||e.kind==='task')).sort((a,b)=>b.priority-a.priority||Planner.compare(a,b));
   if(!list.length && on(date).some(e=>e.priority||e.kind==='task'))return '';
-  return `<section class="surface focus"><div class="heading"><h2>${icon('flag')}近期关注</h2>${button('page','查看全部'+icon('right'),'link','task')}</div>
+  return `<section class="surface focus"><div class="heading"><h2>近期关注</h2>${button('page','查看全部'+icon('right'),'link','task')}</div>
   ${list.length?list.slice(0,4).map(e=>row(e,true)).join(''):'<p class="muted">重要日程和未完成的待办会显示在这里。</p>'}</section>`;
 }
 function monthGrid(mini){
@@ -181,7 +188,7 @@ function monthGrid(mini){
   const cells=Array.from({length:n},(_,i)=>{
     const d=days(start,i),list=on(d);
     if(mini)return dayButton(d,true);
-    const lines=list.slice(0,3).map(e=>`<span class="miniLine ${color(e)} ${e.done?'done':''}">${e.priority?'! ':''}${tileName(e)}</span>`).join('');
+    const lines=list.slice(0,3).map(e=>`<span data-v="${e.id}" class="miniLine ${color(e)} ${e.done?'done':''}">${tileName(e)}</span>`).join('');
     return button('select',`<b>${+d.slice(-2)}</b>${lines}${list.length>3?`<small>+${list.length-3}</small>`:''}`,`monthKey ${d===date?'selected':''} ${d===today?'today':''} ${d.slice(0,7)!==date.slice(0,7)?'dim':''}`,d,`aria-label="${d}，${list.length} 项"`);
   }).join('');
   return `<section class="surface ${mini?'mini':'fullMonth'}">${mini?`<div class="heading"><h2>${date.slice(0,4)} 年 ${+date.slice(5,7)} 月</h2>${ib('view','expand','展开月历','month')}</div>`:''}
@@ -198,13 +205,13 @@ function weekGrid(){
         extra.push(e);continue;
       }
       for(let n=p[0];n<=p[1];n++)taken.add(n);
-      blocks.push(button('open',`<b>${e.priority?'! ':''}${tileName(e)}</b><small>${esc(e.location)}</small><small>${e.start}</small>`,
-        `block ${color(e)} ${e.done?'done':''}`,e.id,`style="grid-row:${p[0]} / ${p[1]+1}" aria-label="${d} ${timeText(e)} ${esc(e.title)}"`));
+      blocks.push(button('open',`<b>${tileName(e)}</b><small>${esc(e.location)}</small><small>${e.start}</small>`,
+        `block ${color(e)} ${e.done?'done':''}`,e.id,`style="grid-row:${p[0]} / ${p[1]+1}" aria-label="${d} ${timeText(e)} ${esc(e.title)} ${priorities[e.priority]}"`));
     }
     const slots=Object.keys(HIAS.pt).filter(n=>!taken.has(+n)).map(n=>button('slot','','slot',d+'|'+n,`style="grid-row:${n}" aria-label="${d} 第 ${n} 节新建"`)).join('');
     return {extra,html:`<div class="periods ${d===date?'selectedCol':''}">${slots}${blocks.join('')}</div>`};
   });
-  const extra=columns.some(c=>c.extra.length)?`<div class="corner">其他</div>${columns.map(c=>`<div class="extras">${c.extra.map(e=>button('open',(e.start||'')+' '+esc(e.title),'miniLine '+color(e),e.id)).join('')}</div>`).join('')}`:'';
+  const extra=columns.some(c=>c.extra.length)?`<div class="corner">其他</div>${columns.map(c=>`<div class="extras">${c.extra.map(e=>button('open','<b>'+esc(e.title)+'</b>'+(e.start?'<small>'+e.start+'</small>':''),'miniLine '+color(e),e.id)).join('')}</div>`).join('')}`:'';
   return `<section class="surface timetable"><div class="heading"><h2>${termLabel(date)||'本周安排'}</h2><span>${md(dates[0])} – ${md(dates[6])}</span>${button('zoom',icon('expand')+(wide?'缩小':'放大'),'link zoom')}</div>
   <div class="gridscroll"><div class="schedule ${wide?'wide':''}">
     <div class="corner">节次</div>${dates.map(d=>dayButton(d)).join('')}${extra}
@@ -235,7 +242,7 @@ function renderBooks(){
     ${button('new',icon('plus')+'添加课程','soft full','course')}
     ${groups.map(title=>{
       const group=list.filter(e=>e.title===title),e=group[0],det=HIAS.DETAILS[e.catalog];
-      return button('group',`<i class="barMark ${color(e)}"></i><span><strong>${esc(title)}</strong><small>${det?esc(det.teacher)+' · ':''}${[...new Set(group.map(i=>dow(i.date)))].join('、')} · 共 ${group.length} 次</small></span>${icon('right')}`,'bookRow',e.id);
+      return button('group',`<i class="barMark ${courseColor(e)}"></i><span><strong>${esc(title)}</strong><small>${det?esc(det.teacher)+' · ':''}${[...new Set(group.map(i=>dow(i.date)))].join('、')} · 共 ${group.length} 次</small></span>${icon('right')}`,'bookRow',e.id);
     }).join('')}
     ${groups.length?'':'<p class="empty">选择每周的上课日和节次，一次排好整个学期。</p>'}
   </section>`;
@@ -254,6 +261,7 @@ function detail(e){
   panel(e.title,`<div class="summary ${color(e)}"><b>${e.date}　${dow(e.date)} · ${label[e.kind]}</b> ${priority(e)}
     <p>${icon('clock')} ${timeText(e)} ${p?'　第 '+p.join('–')+' 节':''}</p>
     ${e.location?`<p>${icon('pin')} ${esc(e.location)}</p>`:''}</div>
+    <div class="detailLevels">${priorityPicker(e.priority)}</div>
     <div class="heading"><h3>备注</h3>${ib('memo','edit','编辑备注',e.id)}</div>
     ${button('memo',esc(e.note)||'添加备注…','memo',e.id)}
     ${det?`<p class="hint">${esc([det.teacher,det.attr,det.credits+' 学分'].join(' · '))}</p><details><summary>教学大纲与教材</summary>${syllabus(e.catalog)}</details>`:''}
@@ -261,6 +269,7 @@ function detail(e){
     ${button('ical',icon('download')+'添加到手机日历','lineBtn',e.id)}
     ${button('locate',icon('calendar')+'查看当天安排','lineBtn',e.id)}`,
     button('toggle',e.done?'取消完成':'标记完成','soft',e.id)+button('edit',icon('edit')+'编辑','primary',e.id));
+  bindPriority(e);
 }
 function search(){
   panel('搜索日程','<input type="search" placeholder="标题、地点、备注或日期" aria-label="搜索" id="query"><div id="matches"></div>');
@@ -295,40 +304,47 @@ function newTerm(){
     });
 }
 const option=(v,s,selected)=>`<option value="${v}" ${v==selected?'selected':''}>${s}</option>`;
+const priorityPicker=value=>`<div class="levels" role="group" aria-label="优先级">${priorities.map((s,i)=>`<label class="level${i}"><input type="radio" name="priority" value="${i}" ${+value===i?'checked':''}><span><i></i>${s}${icon('check')}</span></label>`).join('')}</div>`;
 function editor(existing,kind='event',d=date,slot=0,copy){
-  const n=now().slice(11,16);
-  const hour=d===today?Math.min(+n.slice(0,2)+1,22):9;
+  const hour=d===today?Math.min(+clock().slice(0,2)+1,22):9;
   const defaults=slot?HIAS.pt[slot]:[pad(hour)+':00',pad(hour+1)+':00'];
-  const e=existing||Planner.item({kind,date:d,title:copy?.title||'',location:copy?.location||'',start:defaults[0],end:defaults[1]});
+  const oldForm=$('panel').open && $('form') && !existing?Object.fromEntries(new FormData($('form'))):{};
+  const e=existing||Planner.item({kind,date:d,title:copy?.title||'',location:copy?.location||'',start:slot?defaults[0]:'',end:slot?defaults[1]:''});
   const course=e.kind==='course'&&!existing;
   const t=plan.terms.find(t=>t.id===(copy?.term||(page==='book'?filterTerm:null)))||termOn(plan,d)||plan.terms.at(-1);
   const weekdayOpts=W.slice(1).map((w,i)=>option(i+1,w,weekday(d))).join('');
   const periodsOpts=k=>Object.entries(HIAS.pt).map(([i,a])=>option(+i,'第 '+i+' 节 · '+a[k],slot||k+1)).join('');
   const scope=e.series?items.filter(i=>i.series===e.series):[];
-  const oldForm=$('panel').open && $('form') && !existing?Object.fromEntries(new FormData($('form'))):{};
+  const all=oldForm.start?!!oldForm.all:!e.start;
   const fields=`${existing?'':`<div class="seg kinds">${Object.entries(label).reverse().map(([k,v])=>button('kind',v,e.kind===k?'chosen':'',k)).join('')}</div>`}
-    <label>${e.kind==='course'?'课程名称':'标题'}<input required name="title" autocomplete="off" maxlength="120" value="${esc(oldForm.title??e.title)}" placeholder="${e.kind==='course'?'输入课程名称':'要记下什么？'}"></label>
+    <input class="quickTitle" aria-label="${e.kind==='course'?'课程名称':'标题'}" required name="title" enterkeyhint="done" autocomplete="off" maxlength="120" value="${esc(oldForm.title??e.title)}" placeholder="${e.kind==='course'?'输入课程名称':existing?'标题':'写一件事，如「明天下午三点组会」'}">
     ${course?`<label>学期<select name="term" id="term">${termOptions(t?.id)}</select></label>
       <div class="pair coursePair"><label>星期<select name="weekday">${weekdayOpts}</select></label>
       <label>周次<input required name="weeks" value="1-${t?.weeks||1}" placeholder="1-8,10,12-16"></label></div>
       <small>可用逗号分隔不连续的周次，如 1-8,10,12-16。</small>
       <div class="pair"><label>开始节次<select name="from">${periodsOpts(0)}</select></label><label>结束节次<select name="to">${periodsOpts(1)}</select></label></div>`:
-    `<div class="datePair"><label>日期<input type="date" required name="date" value="${e.date}"></label>
-      ${e.kind==='course'?'':`<label class="check"><input type="checkbox" name="all" ${!e.start||(!existing&&!slot&&e.kind==='task')?'checked':''}>全天</label>`}</div>
+    `<details class="whenEdit" ${slot?'open':''}><summary>${icon('calendar')}<span id="schedulePreview"></span>${icon('down')}</summary>
+      <div class="datePair"><label>日期<input type="date" name="date" value="${e.date}"></label>
+      ${e.kind==='course'?'':`<label class="check"><input type="checkbox" name="all" ${all?'checked':''}>全天</label>`}</div>
       <div class="pair" id="timePair"><label>开始<input type="time" name="start" value="${oldForm.start||e.start||defaults[0]}"></label>
-        <label>结束<input type="time" name="end" value="${oldForm.end||e.end||defaults[1]}"></label></div>`}
-    <label>地点<input name="location" maxlength="200" value="${esc(oldForm.location??e.location)}" placeholder="选填"></label>
-    <label>优先级<select name="priority">${priorities.map((v,i)=>option(i,v,oldForm.priority??e.priority)).join('')}</select></label>
-    <label>备注<textarea name="note" maxlength="10000" placeholder="要带的材料、注意事项…" rows="3">${esc(oldForm.note??e.note)}</textarea></label>
+        <label>结束<input type="time" name="end" value="${oldForm.end||e.end||defaults[1]}"></label></div></details>
+      <div id="recognized" hidden></div>`}
+    ${priorityPicker(oldForm.priority??e.priority)}
+    <details class="moreFields" ${course||existing?'open':''}><summary>${icon('edit')}地点和备注${icon('down')}</summary>
+      <label>地点<input name="location" maxlength="200" value="${esc(oldForm.location??e.location)}" placeholder="选填"></label>
+      <label>备注<textarea name="note" maxlength="10000" placeholder="要带的材料、注意事项…" rows="3">${esc(oldForm.note??e.note)}</textarea></label>
+    </details>
     ${scope.length>1?`<label class="check"><input name="batch" type="checkbox">同步修改同一时段的 ${scope.length} 次课</label>
       <small>仅同步本次改过的名称、时间和地点。日期、备注和优先级只修改当天。</small>`:''}`;
-  formPanel(existing?'编辑'+label[e.kind]:'新建',fields,f=>{
+  let parsed=null;
+  formPanel(existing?'编辑'+label[e.kind]:'记一件事',fields,f=>{
     const next=structuredClone(plan);
-    const base={title:f.title.trim(),location:f.location.trim(),priority:+f.priority,note:f.note.trim()};
-    let dest;
+    const base={title:parsed?.title??f.title.trim(),location:f.location.trim(),priority:+f.priority,note:f.note.trim()};
+    if(parsed?.error)throw Error(parsed.error);
+    if(!base.title)throw Error('还差一个标题，请写下要做的事。');
     if(course){
       const added=Planner.addCourse(next,{...base,term:f.term,weekday:+f.weekday,weeks:f.weeks,periodFrom:+f.from,periodTo:+f.to,...(copy?.catalog?{catalog:copy.catalog}:{})});
-      dest=added.find(i=>i.date>=today)?.date||added[0].date;
+      const dest=added.find(i=>i.date>=today)?.date||added[0].date;
       filterTerm=f.term;
       save(next,'已排入 '+added.length+' 次课',page==='book'?null:dest);return;
     }
@@ -342,16 +358,63 @@ function editor(existing,kind='event',d=date,slot=0,copy){
     }else next.items.push(data);
     save(next,'已保存',page==='task'?null:data.date);
   },existing?button('delete','删除','danger',e.id):'');
-  const form=$('form');
+  const form=$('form'),els=form.elements;
   if(course){
-    $('term').onchange=()=>form.elements.weeks.value='1-'+plan.terms.find(t=>t.id===$('term').value).weeks;
-    form.elements.from.onchange=()=>{if(+form.elements.to.value<+form.elements.from.value)form.elements.to.value=form.elements.from.value};
-  }else if(form.elements.all){
-    const all=form.elements.all;all.onchange=()=>$('timePair').hidden=all.checked;all.onchange();
+    $('term').onchange=()=>els.weeks.value='1-'+plan.terms.find(t=>t.id===$('term').value).weeks;
+    els.from.onchange=()=>{if(+els.to.value<+els.from.value)els.to.value=els.from.value};
+  }else{
+    const allDay=els.all;
+    let saved=null;
+    function showTime(){
+      const when=els.date.value;
+      $('timePair').hidden=!!allDay?.checked;
+      const prefix=when?.slice(0,4)!==today.slice(0,4)?when?.slice(0,4)+' 年 ':'';
+      $('schedulePreview').textContent=when?prefix+relative(when)+' '+dow(when)+'　'+(allDay?.checked?'全天':els.start.value+'–'+els.end.value):'选择日期';
+    }
+    for(const input of form.querySelectorAll('.whenEdit input')){
+      input.oninput=()=>{
+        if(parsed){els.title.value=parsed.title;parsed=null;saved=null;$('recognized').hidden=true}
+        if(input===els.start&&input.value&&input.value>=els.end.value){
+          const h=+input.value.slice(0,2);
+          els.end.value=h>=23?'23:59':pad(h+1)+input.value.slice(2);
+        }
+        showTime();
+      };
+    }
+    if(!existing){
+      let literal=false;
+      els.title.oninput=()=>{
+        if(literal)return;
+        const info=Quick.parse(els.title.value,d,today);
+        if(saved){
+          els.date.value=saved.date;els.start.value=saved.start;els.end.value=saved.end;allDay.checked=saved.all;
+        }
+        parsed=info.dated||info.start||info.error?info:null;
+        const hint=$('recognized');hint.hidden=!parsed;
+        if(parsed){
+          saved??={date:els.date.value,start:els.start.value,end:els.end.value,all:allDay.checked};
+          if(info.dated)els.date.value=info.date;
+          if(info.start){allDay.checked=false;els.start.value=info.start;els.end.value=info.end}
+          hint.innerHTML=`<span>${esc(info.error||'识别为「'+(info.title||'待填标题')+'」')}</span>${button('literal','保留原文','link')}`;
+          hint.querySelector('button').onclick=ev=>{
+            ev.stopPropagation();literal=true;
+            els.date.value=saved.date;els.start.value=saved.start;els.end.value=saved.end;allDay.checked=saved.all;
+            parsed=null;hint.hidden=true;showTime();
+          };
+        }
+        if(!parsed)saved=null;
+        showTime();
+      };
+      els.title.oninput();
+    }
+    showTime();
   }
-  if(!existing)form.querySelectorAll('[data-a=kind]').forEach(b=>b.onclick=ev=>{
-    ev.stopPropagation();if(b.dataset.v!==e.kind)editor(null,b.dataset.v,form.elements.date?.value||d,slot,copy);
-  });
+  if(!existing){
+    for(const b of form.querySelectorAll('[data-a=kind]'))b.onclick=ev=>{
+      ev.stopPropagation();if(b.dataset.v!==e.kind)editor(null,b.dataset.v,els.date?.value||d,slot,copy);
+    };
+    els.title.focus({preventScroll:true});
+  }
 }
 function settings(){
   panel('更多',`<h3>外观</h3><div class="seg">${[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(([k,v])=>button('theme',v,pref('hiasTheme','auto')===k?'chosen':'',k)).join('')}</div>
@@ -360,6 +423,7 @@ function settings(){
     ${plan.training?button('training',icon('list')+'每周健身计划','lineBtn'):''}
     ${installPrompt?button('install',icon('plus')+'安装到桌面','lineBtn'):''}
     <h3>数据与备份</h3>
+    ${button('sync',icon('sync')+'配对与同步　'+(paired()?'已连接':'未连接'),'lineBtn')}
     <p class="hint">日程保存在当前浏览器。清理网站数据、换浏览器或换手机前，请先导出备份。</p>
     ${button('receive',icon('plus')+'粘贴助手发来的链接','lineBtn')}
     ${button('export',icon('download')+'导出备份','lineBtn')}
@@ -443,6 +507,9 @@ window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPr
 async function act(a,v){
   const e=get(v);
   switch(a){
+    case 'gotIt':remember('hias.swipes','1');render();break;
+    case 'sync':case 'pull':case 'conflict':case 'pairNow':case 'chooseRemote':case 'chooseLocal':
+    case 'rollback':case 'restoreSync':case 'disconnect':case 'unpair':await syncAction(a);break;
     case 'page':page=v;if(v==='task')taskFilter='open';render();window.scrollTo(0,0);break;
     case 'view':view=v;remember('hiasCalendar',v);render();break;
     case 'select':
@@ -509,21 +576,97 @@ $('panel').addEventListener('click',ev=>{
   const r=ev.target.getBoundingClientRect();
   if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom){closePanel();refresh()}
 });
-let touch;
-$('content').addEventListener('touchstart',ev=>{
-  touch=ev.touches.length===1 && !ev.target.closest('.gridscroll:has(.wide)')?ev.touches[0]:null;
-},{passive:true});
-$('content').addEventListener('touchend',ev=>{
-  if(!touch||page!=='calendar')return;
-  const end=ev.changedTouches[0],dx=end.clientX-touch.clientX,dy=end.clientY-touch.clientY;
-  if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*2)shift(dx<0?1:-1);
-  touch=null;
-},{passive:true});
+// 日程块接管横划。日期条、空白区保留翻页，放大的周表保留浏览器横向滚动。
+let gesture=null,skipTap=null;
+function bindPriority(e){
+  $('body').querySelector('.levels').onchange=ev=>{
+    try{save({...plan,items:plan.items.map(i=>i.id===e.id?{...i,priority:+ev.target.value}:i)},'优先级已更新')}
+    catch(err){fail(err)}
+  };
+}
+function menuFor(e){
+  if(!e)return;
+  panel(e.title,`<p class="hint">${md(e.date)} ${dow(e.date)} · ${timeText(e)}</p>
+    <h3>优先级</h3>${priorityPicker(e.priority)}
+    ${button('toggle',icon('check')+(e.done?'取消完成':'标记完成'),'lineBtn',e.id)}
+    ${button('edit',icon('edit')+'编辑','lineBtn',e.id)}
+    ${button('delete',icon('trash')+'删除','lineBtn danger',e.id)}`);
+  bindPriority(e);
+}
+function clearGesture(){
+  if(!gesture)return;
+  clearTimeout(gesture.timer);
+  const el=gesture.card;
+  if(el){
+    el.style.removeProperty('transform');
+    el.closest('.sweep')?.classList.remove('right','left','armed');
+  }
+  gesture=null;
+}
+function suppressTap(){skipTap=true}
+document.addEventListener('click',ev=>{
+  if(skipTap&&ev.detail>0){
+    ev.preventDefault();ev.stopImmediatePropagation();skipTap=null;
+  }
+},true);
+document.addEventListener('contextmenu',ev=>{
+  const target=ev.target.closest('.eventBox,.block,.extras button,.monthKey .miniLine');
+  if(!target)return;
+  ev.preventDefault();
+  if(ev.pointerType==='mouse'||!window.matchMedia('(pointer:coarse)').matches){
+    const id=target.dataset.v||target.querySelector('.info')?.dataset.v;
+    clearGesture();menuFor(get(id));
+  }
+});
+document.addEventListener('pointerdown',ev=>{
+  skipTap=null;
+  if(!ev.isPrimary||ev.button!==0){clearGesture();return}
+  const el=ev.target.closest('.eventBox,.block,.extras button,.monthKey .miniLine');
+  if(!el && (page!=='calendar'||!ev.target.closest('#content')||ev.target.closest('.gridscroll:has(.wide)')))return;
+  if(!el&&ev.pointerType==='mouse')return;
+  const info=el?.querySelector('.info')||el;
+  const g=gesture={target:el||ev.target,card:el?.matches('.eventBox')?el:null,x:ev.clientX,y:ev.clientY,id:info?.dataset.v,p:ev.pointerId};
+  if(g.id)g.timer=setTimeout(()=>{
+    if(gesture!==g)return;
+    clearGesture();suppressTap();menuFor(get(g.id));
+  },480);
+});
+document.addEventListener('pointermove',ev=>{
+  const g=gesture;
+  if(!g||g.p!==ev.pointerId)return;
+  const dx=ev.clientX-g.x,dy=ev.clientY-g.y;
+  if(Math.abs(dx)+Math.abs(dy)<9&&!g.moving)return;
+  clearTimeout(g.timer);
+  if(!g.moving&&Math.abs(dy)>Math.abs(dx)*.72){clearGesture();return}
+  if(!g.card&&g.id){clearGesture();return}
+  g.moving=true;
+  if(!g.card)return;
+  if(!g.card.hasPointerCapture(ev.pointerId))g.card.setPointerCapture(ev.pointerId);
+  const wrap=g.card.closest('.sweep');
+  wrap.classList.toggle('left',dx<0);wrap.classList.toggle('right',dx>=0);
+  wrap.classList.toggle('armed',Math.abs(dx)>=72);
+  g.card.style.transform='translateX('+Math.min(108,Math.max(-108,dx))+'px)';
+});
+document.addEventListener('pointercancel',clearGesture);
+window.addEventListener('blur',clearGesture);
+document.addEventListener('pointerup',ev=>{
+  const g=gesture;
+  if(!g||g.p!==ev.pointerId)return;
+  const dx=ev.clientX-g.x,dy=ev.clientY-g.y;
+  clearGesture();
+  if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.4)return;
+  suppressTap();
+  if(g.card&&Math.abs(dx)>=72){
+    const e=get(g.id);if(!e)return;
+    if(dx>0)act('toggle',g.id).catch(fail);
+    else try{save({...plan,items:plan.items.filter(i=>i.id!==g.id)},'已删除本次安排')}catch(err){fail(err)}
+  }else if(!g.id&&Math.abs(dx)>65&&page==='calendar')shift(dx<0?1:-1);
+});
 function tick(){
   refresh();
   const newDay=now().slice(0,10);
   if(today!==newDay){if(date===today)date=newDay;today=newDay;render()}
-  if(page==='calendar' && !$('panel').open){
+  if(page==='calendar' && !$('panel').open&&!gesture){
     if(view==='day')document.querySelector('.hero').outerHTML=hero();
     if(date===today && !document.querySelector('.agenda:focus-within'))document.querySelector('.agenda').outerHTML=agenda(date);
   }
@@ -532,7 +675,7 @@ window.addEventListener('storage',refresh);
 window.addEventListener('hashchange',hashImport);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wxLoad()}});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>theme(pref('hiasTheme','auto')));
-load();render();hashImport();wxLoad();
+load();render();hashImport();wxLoad();startSync();
 setInterval(tick,30000);setInterval(wxLoad,20*60*1000);
 window.addEventListener('online',wxLoad);
 if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存安装失败，请联网后刷新。'));

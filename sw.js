@@ -1,5 +1,6 @@
-const CACHE_NAME = 'my-schedule-v16';
+const CACHE_NAME = 'my-schedule-v17';
 const files = ['./','./index.html','./style.css','./courses.js','./planner.js','./changes.js',
+  './channel.js','./merge.js','./sync-ui.js','./quick.js',
   './weather.css','./weather.js','./syllabus.js','./lake.svg','./app.js','./manifest.webmanifest',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png'];
 const paths = new Set(files.map(s=>new URL(s,self.registration.scope).pathname));

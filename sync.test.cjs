@@ -1,0 +1,87 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {randomBytes}=require('node:crypto');
+const P=require('./planner'),Merge=require('./merge'),Channel=require('./channel'),Quick=require('./quick');
+const {create,replay,encrypt}=require('./sync.cjs');
+const base=P.seed(),id=base.items[0].id;
+const update=fields=>create(base,[{op:'edit',id,fields}]);
+const local=()=>structuredClone(base);
+test('A 的两个分支保留各自的新增事项，同一批不重复执行',()=>{
+  const a=local(),date='2028-03-01';
+  a.items.push(P.item({title:'手机新增',date}));
+  const b=create(base,[{op:'task',fields:{title:'电脑新增',date,id:'memo'}}]);
+  const merged=Merge.apply(a,[b]);
+  assert.deepEqual(merged.items.slice(-2).map(e=>e.title),['手机新增','电脑新增']);
+  assert.equal(Merge.apply(merged,[b]),merged);
+  merged.items.pop();
+  assert.equal(Merge.apply(merged,[b]),merged);
+  assert.throws(()=>Merge.apply(merged,[]));
+});
+test('各自改不同字段并追加备注，不抹掉地点或原文',()=>{
+  const a=local();
+  Object.assign(a.items[0],{location:'手机',note:'第一条',done:true});
+  const b=create(base,[{op:'note',id,text:'第二条',priority:1}]);
+  const merged=Merge.apply(a,[b]);
+  assert.deepEqual(merged.items[0],{...a.items[0],note:'第一条\n第二条',priority:1});
+  assert.equal(merged.sync.pending.length,0);
+  delete merged.sync;
+  assert.equal(Merge.apply(merged,[b]).items[0].note,'第一条\n第二条');
+});
+test('时间冲突原样保留，选定后继续推进后续批次',()=>{
+  const a=local();
+  Object.assign(a.items[0],{start:'15:00',end:'16:00',note:'手机'});
+  const b=update({start:'16:00',end:'17:00',location:'教室 B'});
+  const c=create(replay([b]),[{op:'edit',id,fields:{priority:2}}]);
+  const merged=Merge.apply(a,[b,c]);
+  assert.equal(merged.items[0].start,'15:00');
+  assert.equal(merged.items[0].location,'教室 B');
+  assert.equal(merged.sync.pending[0].field,'time');
+  assert.equal(Merge.apply(merged,[b,c]),merged);
+  const keep=Merge.apply(Merge.resolve(merged,false),[b,c]);
+  assert.equal(keep.items[0].start,'15:00');
+  assert.equal(keep.items[0].priority,2);
+  const accept=Merge.resolve(merged,true);
+  assert.equal(accept.items[0].start,'16:00');
+  assert.equal(accept.items[0].note,'手机');
+});
+test('本地删除不自动恢复，远端删除不覆盖已编辑项',()=>{
+  const a=local();a.items.shift();
+  const b=Merge.apply(a,[update({note:'新备注'})]);
+  assert.equal(b.sync.pending[0].field,'restore');
+  assert.equal(b.items.length,a.items.length);
+  assert.equal(Merge.resolve(b,true).items.at(-1).note,'新备注');
+  const edited=local();edited.items[0].priority=2;
+  const del=create(base,[{op:'remove',id}]);
+  assert.equal(Merge.apply(edited,[del]).sync.pending[0].field,'remove');
+  assert.equal(Merge.apply(base,[del]).items.length,base.items.length-1);
+});
+test('新增遇到手机上的时间冲突时允许同时保留',()=>{
+  const a=local();
+  const event={date:'2027-05-01',start:'10:00',end:'11:00'};
+  a.items.push(P.item({...event,title:'手机新增'}));
+  const merged=Merge.apply(a,[create(base,[{op:'event',fields:{...event,id:'new',title:'电脑新增'}}])]);
+  assert.equal(merged.sync.pending[0].clash,'手机新增');
+  assert.equal(Merge.resolve(merged,true).items.length,base.items.length+2);
+});
+test('密文可读回，篡改或错密钥失败，密钥不可导出',async()=>{
+  const key=randomBytes(32).toString('base64url'),unlock=await Channel.keyFor(key);
+  const log=[update({title:'保密内容'})];
+  const payload=encrypt(key,log);
+  assert(!JSON.stringify(payload).includes('保密内容'));
+  assert.equal(unlock.extractable,false);
+  assert.deepEqual(await Channel.open(unlock,payload),log);
+  assert.notEqual(encrypt(key,log).iv,payload.iv);
+  await assert.rejects(Channel.open(await Channel.keyFor(randomBytes(32).toString('base64url')),payload));
+  const data=(payload.data[0]==='a'?'b':'a')+payload.data.slice(1);
+  await assert.rejects(Channel.open(unlock,{...payload,data}));
+});
+test('只解析明确的时间前缀，支持跨年、中文和时间段',()=>{
+  const parse=s=>Quick.parse(s,'2026-12-14','2026-12-14');
+  assert.deepEqual(parse('明天下午三点组会'),{title:'组会',date:'2026-12-15',start:'15:00',end:'16:00',dated:true});
+  assert.equal(parse('下周五15:00-16:30 运动').date,'2026-12-25');
+  assert.equal(parse('下午三点半到五点读书').end,'17:00');
+  assert.equal(parse('1月9号 8:30 早餐').date,'2027-01-09');
+  assert.equal(parse('整理笔记').start,'');
+  assert.ok(parse('2月31日 假期').error);
+  assert.ok(parse('25:01 休息').error);
+});
