@@ -1,0 +1,31 @@
+.wx-strip{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
+  margin-top:12px;padding-top:12px;border-top:1px solid var(--line)
+}
+.wx-h{text-align:center;min-width:0}
+.wx-h .h{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wx-h svg{width:19px;height:19px;display:block;margin:4px auto}
+.wx-h .t{display:block;font-size:13px;font-weight:850;font-variant-numeric:tabular-nums}
+.wx-h .p{display:block;font-size:12px;color:var(--faint);min-height:12px;font-variant-numeric:tabular-nums}
+.wx-h .p.wet{color:var(--rain);font-weight:800}
+/* 今天/明天温度走势：两行共用同一刻度，条形长度直接可比 */
+.wx-days{display:grid;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.wx-day{display:grid;grid-template-columns:36px 18px minmax(0,1fr) auto;gap:9px;align-items:center}
+.wx-day .dl{font-size:12px;color:var(--muted);font-weight:700}
+.wx-day svg{width:18px;height:18px;display:block}
+.wx-day .db{position:relative;height:6px;border-radius:999px;background:var(--surface-3)}
+.wx-day .db i{position:absolute;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,var(--rain),var(--sky))}
+.wx-day .db i.tmr{opacity:.55}
+.wx-day .dv{font-size:13px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-day .dv em{font-style:normal;font-size:12px;font-weight:700;margin-left:5px;color:var(--muted)}
+.wx-day .dv em.up{color:var(--warn)}
+.wx-day .dv em.down{color:var(--rain)}
+.wx-tips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.wx-tip{font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+.wx-tip b{color:var(--muted);font-weight:800;margin-right:4px}
+/* 出行建议：一句自然的话，不再是「记得带伞 / 不用带伞」这种固定标签 */
+.wx-advice{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;font-size:13px;line-height:1.55;color:var(--muted)}
+.wx-advice svg{width:15px;height:15px;flex:0 0 auto;opacity:.9}
+.wx-advice.wet{color:var(--rain-strong)}
+.wx-advice.warm{color:var(--warn)}
+.wx-advice.cool{color:var(--rain-strong)}

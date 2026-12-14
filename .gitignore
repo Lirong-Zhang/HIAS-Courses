@@ -8,4 +8,8 @@ __*.html
 
 # 智能体工作目录（本地项目笔记，不发布到公开仓库）
 .workbuddy/
-ARIA_PROJECT_BRIEF.md
+
+# 个人日程、备份及导出文件
+.private/
+HIAS-*.json
+*.ics

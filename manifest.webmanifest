@@ -1,13 +1,13 @@
 {
-  "name": "杭高院课程表 · 2026 秋",
+  "name": "我的日程 · HIAS 课表",
   "short_name": "HIAS课表",
-  "description": "按当前时间自动显示今天、本周、当前课程和下一门课，可查看课程大纲与上课地点。",
+  "description": "课程、待办与日常安排，支持日、周、月视图及离线查看。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f6f3ec",
-  "theme_color": "#f6f3ec",
+  "background_color": "#faf9f5",
+  "theme_color": "#faf9f5",
   "lang": "zh-CN",
   "icons": [
     {
