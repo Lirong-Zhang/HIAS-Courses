@@ -1,7 +1,7 @@
 'use strict';
-const APP_VER='v17';
+const APP_VER='v18';
 const $=id=>document.getElementById(id);
-const {now,days,weekday,monday,first,month,termOn,periods,pad}=Planner;
+const {now,days,weekday,monday,first,month,termOn,periods,pad,courseColor}=Planner;
 const W=['','周一','周二','周三','周四','周五','周六','周日'];
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
 const md=d=>+d.slice(5,7)+'月'+ +d.slice(8)+'日';
@@ -83,13 +83,11 @@ function panel(title,html,buttons=''){
   $('actions').innerHTML=buttons;$('error').hidden=true;
   $('panel').showModal();$('body').scrollTop=0;
 }
-const seriesColor={nlp:'sage',arch:'violet',db:'blue',tennis:'ochre',hpc:'rose',marx:'blue',dialectic:'sage',startup:'rose'};
 const shortName=e=>{
   if(!e.catalog || HIAS.DETAILS[e.catalog]?.name!==e.title)return e.title;
   return {nlp:'NLP',arch:'体系结构',db:'数据库',tennis:'网球',hpc:'并行计算',marx:'新中特',dialectic:'辩证法',startup:'创业融资'}[e.catalog]||e.title;
 };
 const tileName=e=>`<span class="compactTitle">${esc(shortName(e))}</span><span class="longTitle">${esc(e.title)}</span>`;
-const courseColor=e=>seriesColor[e.catalog]||(e.kind==='course'?['sage','blue','violet','ochre','rose'][e.title.codePointAt(0)%5]:e.kind==='event'?'ochre':'rose');
 const color=e=>(e.done?'finished':e.priority?'level'+e.priority:'level0');
 const priority=e=>e.priority?`<span class="priority">${priorities[e.priority]}</span>`:'';
 const relative=d=>d===today?'今天':d===days(today,1)?'明天':d===days(today,-1)?'昨天':md(d);
@@ -113,11 +111,11 @@ function render(){
   $('toolbar').innerHTML='';
   if(page==='book')return renderBooks();
   if(page==='task')return renderTasks();
-  const d=+date.slice(5,7);
+  const d=+date.slice(5,7),unit={day:'天',week:'周',month:'月'}[view];
   $('toolbar').innerHTML=`<div class="bar">
     ${button('jump',`<b>${d}月</b><span>${date.slice(0,4)}</span>${icon('down')}`,'monthTitle')}
     <div class="seg">${[['day','日'],['week','周'],['month','月']].map(([k,v])=>button('view',v,view===k?'chosen':'',k,`aria-pressed="${view===k}" aria-label="${v}视图"`)).join('')}</div>
-    <div class="controls">${ib('prev','left','上一'+{day:'天',week:'周',month:'月'}[view])}${button('today','今天','todayBtn') }${ib('next','right','下一'+{day:'天',week:'周',month:'月'}[view])}</div></div>`;
+    <div class="controls">${ib('prev','left','上一'+unit)}${button('today',{day:'今天',week:'本周',month:'本月'}[view],'todayBtn')}${ib('next','right','下一'+unit)}</div></div>`;
   let main='',aside='';
   if(view==='day'){
     main=strip()+hero()+agenda(date);
@@ -179,7 +177,7 @@ function agenda(d){
 function important(){
   const list=items.filter(e=>!e.done && e.date!==date && ((e.date>=today && e.priority)||e.kind==='task')).sort((a,b)=>b.priority-a.priority||Planner.compare(a,b));
   if(!list.length && on(date).some(e=>e.priority||e.kind==='task'))return '';
-  return `<section class="surface focus"><div class="heading"><h2>近期关注</h2>${button('page','查看全部'+icon('right'),'link','task')}</div>
+  return `<section class="surface focus"><div class="heading"><h2>近期关注</h2>${button('page','查看待办'+icon('right'),'link','task')}</div>
   ${list.length?list.slice(0,4).map(e=>row(e,true)).join(''):'<p class="muted">重要日程和未完成的待办会显示在这里。</p>'}</section>`;
 }
 function monthGrid(mini){
@@ -194,9 +192,48 @@ function monthGrid(mini){
   return `<section class="surface ${mini?'mini':'fullMonth'}">${mini?`<div class="heading"><h2>${date.slice(0,4)} 年 ${+date.slice(5,7)} 月</h2>${ib('view','expand','展开月历','month')}</div>`:''}
   <div class="monthGrid">${W.slice(1).map(d=>`<small>${d}</small>`).join('')}${cells}</div></section>`;
 }
+function weekSummary(start){
+  const end=days(start,6),list=items.filter(e=>e.date>=start&&e.date<=end);
+  const count=list.filter(e=>e.kind==='course').length;
+  const range=[start,end].map(d=>d.slice(5).replace('-','.')).join(' – ');
+  const stats=[count&&count+' 次课',list.length>count&&(list.length-count)+' 项安排'].filter(Boolean).join(' · ');
+  return {range,stats:stats||'暂无安排'};
+}
+function pickWeek(){
+  const t=termOn(plan,date);
+  if(!t)return jump();
+  const rows=Array.from({length:t.weeks},(_,i)=>{
+    const start=days(t.start,i*7),{range,stats}=weekSummary(start);
+    return button('goWeek',`<b>第 ${i+1} 周</b><span>${range}</span><small>${stats}</small>`,
+      'weekChoice',days(start,weekday(date)-1),`aria-pressed="${i+1===t.week}"`);
+  });
+  panel(t.name+' · 选择周次',rows.join(''));
+  $('body').querySelector('[aria-pressed=true]').scrollIntoView({block:'center'});
+}
+function weekRoom(e,wide){
+  if(!e.location)return '';
+  const building=e.kind==='course'&&!wide&&e.location.match(/^(.+?(?:号楼|中心))(\d+)(?:楼|层)(多功能厅|报告厅)$/);
+  if(!building)return `<small class="room">${esc(e.location)}</small>`;
+  const [,name,floor,hall]=building;
+  return `<small class="room hall"><span>${esc(name)}</span><wbr>${floor}F<br><span>${hall}</span></small>`;
+}
+function weekTile(e,wide,p){
+  const course=e.kind==='course',single=p&&p[0]===p[1];
+  const title=p?tileName(e):esc(shortName(e));
+  const roomLabel=weekRoom(e,wide);
+  const clockLabel=e.start&&(!p||wide&&!single&&!e.priority);
+  const tag=course&&e.priority&&!e.done?`<small class="urgency level${e.priority}">${priorities[e.priority]}</small>`:'';
+  const tone=course?courseColor(e):color(e);
+  const cls=(p?'block':'miniLine')+' '+tone+(e.done?' done':'')+(single?' onePeriod':'');
+  const attrs=p?`style="grid-row:${p[0]} / ${p[1]+1}" `:'';
+  const description=[e.date,timeText(e),e.title,e.location,e.done?'已完成':priorities[e.priority]].filter(Boolean).join(' ');
+  return button('open',`<b>${title}</b>${roomLabel}${clockLabel?`<small>${e.start}</small>`:''}${tag}`,
+    cls,e.id,attrs+`aria-label="${esc(description)}"`);
+}
 function weekGrid(){
   const wide=pref('wtMode','compact')==='wide';
   const dates=Array.from({length:7},(_,i)=>days(monday(date),i));
+  const {range,stats}=weekSummary(dates[0]);
   const columns=dates.map(d=>{
     const taken=new Set(),blocks=[],extra=[];
     for(const e of on(d)){
@@ -205,14 +242,17 @@ function weekGrid(){
         extra.push(e);continue;
       }
       for(let n=p[0];n<=p[1];n++)taken.add(n);
-      blocks.push(button('open',`<b>${tileName(e)}</b><small>${esc(e.location)}</small><small>${e.start}</small>`,
-        `block ${color(e)} ${e.done?'done':''}`,e.id,`style="grid-row:${p[0]} / ${p[1]+1}" aria-label="${d} ${timeText(e)} ${esc(e.title)} ${priorities[e.priority]}"`));
+      blocks.push(weekTile(e,wide,p));
     }
     const slots=Object.keys(HIAS.pt).filter(n=>!taken.has(+n)).map(n=>button('slot','','slot',d+'|'+n,`style="grid-row:${n}" aria-label="${d} 第 ${n} 节新建"`)).join('');
     return {extra,html:`<div class="periods ${d===date?'selectedCol':''}">${slots}${blocks.join('')}</div>`};
   });
-  const extra=columns.some(c=>c.extra.length)?`<div class="corner">其他</div>${columns.map(c=>`<div class="extras">${c.extra.map(e=>button('open','<b>'+esc(e.title)+'</b>'+(e.start?'<small>'+e.start+'</small>':''),'miniLine '+color(e),e.id)).join('')}</div>`).join('')}`:'';
-  return `<section class="surface timetable"><div class="heading"><h2>${termLabel(date)||'本周安排'}</h2><span>${md(dates[0])} – ${md(dates[6])}</span>${button('zoom',icon('expand')+(wide?'缩小':'放大'),'link zoom')}</div>
+  const extra=columns.some(c=>c.extra.length)?`<div class="corner">其他</div>${columns.map(c=>`<div class="extras">${c.extra.map(e=>weekTile(e,wide)).join('')}</div>`).join('')}`:'';
+  const label=termLabel(date)||'选择日期';
+  return `<section class="surface timetable"><div class="heading">
+    ${button('weeks',`<b>${label}</b>${icon('down')}`,'weekTitle','',`aria-label="${label}，点击跳转"`)}
+    <span class="weekRange">${range}</span><span class="weekStats">${stats}</span>
+    ${button('zoom',icon('expand')+(wide?'缩小':'放大'),'link zoom')}</div>
   <div class="gridscroll"><div class="schedule ${wide?'wide':''}">
     <div class="corner">节次</div>${dates.map(d=>dayButton(d)).join('')}${extra}
     <div class="periods axis">${Object.entries(HIAS.pt).map(([n,[a,b]])=>`<span><b>${n}</b><small>${a}</small><small>${b}</small></span>`).join('')}</div>
@@ -223,8 +263,7 @@ function rows(list){
 }
 function renderTasks(){
   const options={open:'待处理',done:'已完成',all:'全部安排'};
-  const list=items.filter(e=>taskFilter==='open'?!e.done&&(e.kind==='task'||e.priority&&e.date>=today):taskFilter==='done'?e.done:true);
-  if(taskFilter==='open')list.sort((a,b)=>b.priority-a.priority||Planner.compare(a,b));
+  const list=Planner.personalItems(items,taskFilter,today);
   $('content').innerHTML=`<section class="single surface"><div class="heading"><h2>待办与日程</h2>${ib('new','plus','新建待办','task')}</div>
   <div class="seg">${Object.entries(options).map(([k,v])=>button('filter',v,k===taskFilter?'chosen':'',k)).join('')}</div><div id="results">${rows(list)}</div></section>`;
   if(taskFilter==='all')document.querySelector('#results .entry .info[data-v="'+(list.find(e=>e.date>=today)?.id||'')+'"]')?.scrollIntoView({block:'center'});
@@ -272,11 +311,12 @@ function detail(e){
   bindPriority(e);
 }
 function search(){
-  panel('搜索日程','<input type="search" placeholder="标题、地点、备注或日期" aria-label="搜索" id="query"><div id="matches"></div>');
+  const pool=page==='task'?Planner.personalItems(items,'all',today):items;
+  panel(page==='task'?'搜索待办与日程':'搜索日程','<input type="search" placeholder="标题、地点、备注或日期" aria-label="搜索" id="query"><div id="matches"></div>');
   const q=$('query');
   q.oninput=()=>{
     const s=q.value.trim().toLowerCase();
-    const list=items.filter(e=>s?[e.date,e.title,e.location,e.note].some(v=>v.toLowerCase().includes(s)):e.date>=today);
+    const list=pool.filter(e=>s?[e.date,e.title,e.location,e.note].some(v=>v.toLowerCase().includes(s)):e.date>=today);
     const start=list.findIndex(e=>e.date>=today);
     $('matches').innerHTML=rows(s?[...list.slice(start<0?0:start),...list.slice(0,start<0?0:start).reverse()]:list.slice(0,8));
   };
@@ -316,7 +356,8 @@ function editor(existing,kind='event',d=date,slot=0,copy){
   const periodsOpts=k=>Object.entries(HIAS.pt).map(([i,a])=>option(+i,'第 '+i+' 节 · '+a[k],slot||k+1)).join('');
   const scope=e.series?items.filter(i=>i.series===e.series):[];
   const all=oldForm.start?!!oldForm.all:!e.start;
-  const fields=`${existing?'':`<div class="seg kinds">${Object.entries(label).reverse().map(([k,v])=>button('kind',v,e.kind===k?'chosen':'',k)).join('')}</div>`}
+  const types=Object.entries(label).reverse().filter(([k])=>page!=='task'||k!=='course');
+  const fields=`${existing?'':`<div class="seg kinds">${types.map(([k,v])=>button('kind',v,e.kind===k?'chosen':'',k)).join('')}</div>`}
     <input class="quickTitle" aria-label="${e.kind==='course'?'课程名称':'标题'}" required name="title" enterkeyhint="done" autocomplete="off" maxlength="120" value="${esc(oldForm.title??e.title)}" placeholder="${e.kind==='course'?'输入课程名称':existing?'标题':'写一件事，如「明天下午三点组会」'}">
     ${course?`<label>学期<select name="term" id="term">${termOptions(t?.id)}</select></label>
       <div class="pair coursePair"><label>星期<select name="weekday">${weekdayOpts}</select></label>
@@ -418,6 +459,7 @@ function editor(existing,kind='event',d=date,slot=0,copy){
 }
 function settings(){
   panel('更多',`<h3>外观</h3><div class="seg">${[['auto','跟随系统'],['light','浅色'],['dark','深色']].map(([k,v])=>button('theme',v,pref('hiasTheme','auto')===k?'chosen':'',k)).join('')}</div>
+    ${document.fullscreenEnabled&&matchMedia('(pointer:coarse)').matches?button('fullscreen',icon('expand')+(document.fullscreenElement?'退出全屏':'沉浸全屏'),'lineBtn'):''}
     <h3>常用工具</h3>${button('search',icon('search')+'搜索日程','lineBtn')}
     ${button('weather',icon('activity')+'杭州天气','lineBtn')}
     ${plan.training?button('training',icon('list')+'每周健身计划','lineBtn'):''}
@@ -497,10 +539,21 @@ function calendarFile(e){
 }
 function changeDate(d){
   if(!Planner.validDate(d))throw Error('请选有效日期。');
+  const prev=date;
+  const focused=document.activeElement?.closest('.controls button');
   date=d;render();
+  if(page!=='calendar')return;
+  if(focused)document.querySelector('.controls [data-a="'+focused.dataset.a+'"]').focus({preventScroll:true});
+  const week=view==='week',start=monday(date);
+  $('dateStatus').textContent=week?[termLabel(date),md(start)+'至'+md(days(start,6)),weekSummary(start).stats].join(' '):date;
+  if(week&&monday(prev)!==start){
+    document.querySelector('.timetable').classList.add(date>prev?'forward':'backward');
+  }
 }
 function shift(dir){
   changeDate(view==='month'?month(date,dir):days(date,dir*(view==='day'?1:7)));
+  const arrow=document.querySelector(dir>0?'[data-a=next]':'[data-a=prev]');
+  arrow?.classList.add('pressed');
 }
 let installPrompt;
 window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault();installPrompt=ev});
@@ -523,6 +576,8 @@ async function act(a,v){
     case 'today':changeDate(today);break;
     case 'prev':shift(-1);break;
     case 'next':shift(1);break;
+    case 'weeks':pickWeek();break;
+    case 'goWeek':closePanel();changeDate(v);break;
     case 'jump':jump();break;
     case 'go':changeDate($('jumpDate').value);closePanel();break;
     case 'new':editor(null,v.startsWith('course')?'course':(v==='task'||page==='task')?'task':'event',page==='task'?today:date,0,get(v.split(':')[1]));break;
@@ -549,6 +604,13 @@ async function act(a,v){
     case 'group':group(e);break;
     case 'term':newTerm();break;
     case 'theme':remember('hiasTheme',v);theme(v);settings();break;
+    case 'fullscreen':
+      closePanel();
+      try{
+        if(document.fullscreenElement)await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen({navigationUI:'hide'});
+      }catch{toast('当前浏览器无法切换全屏')}
+      break;
     case 'settings':settings();break;
     case 'training':training();break;
     case 'weather':panel('杭州天气','');$('body').append($('forecast'));$('forecast').hidden=false;wxLoad();break;
@@ -675,6 +737,9 @@ window.addEventListener('storage',refresh);
 window.addEventListener('hashchange',hashImport);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wxLoad()}});
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>theme(pref('hiasTheme','auto')));
+document.addEventListener('fullscreenchange',()=>{
+  if($('panel').open&&$('body').querySelector('[data-a=fullscreen]'))settings();
+});
 load();render();hashImport();wxLoad();startSync();
 setInterval(tick,30000);setInterval(wxLoad,20*60*1000);
 window.addEventListener('online',wxLoad);

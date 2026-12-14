@@ -15,8 +15,11 @@
 <script>
 function theme(mode) {
   const dark=mode==='dark'||(mode!=='light' && matchMedia('(prefers-color-scheme:dark)').matches);
-  document.documentElement.dataset.theme=dark?'dark':'light';
-  document.querySelector('meta[name=theme-color]').content=dark?'#242426':'#faf9f5';
+  const scheme=dark?'dark':'light',background=dark?'#242426':'#faf9f5';
+  document.documentElement.dataset.theme=scheme;
+  document.documentElement.style.backgroundColor=background;
+  document.querySelector('meta[name=color-scheme]').content=scheme;
+  document.querySelector('meta[name=theme-color]').content=background;
 }
 try {theme(localStorage.hiasTheme)} catch {theme('auto')}
 </script>
@@ -39,6 +42,7 @@ try {theme(localStorage.hiasTheme)} catch {theme('auto')}
   <div id="notice" role="status" hidden></div>
   <div id="conflicts"></div>
   <div id="toolbar"></div>
+  <div id="dateStatus" class="srOnly" role="status" aria-atomic="true"></div>
   <div id="content"></div>
 </main>
 <nav class="mobile" aria-label="底部菜单"></nav>

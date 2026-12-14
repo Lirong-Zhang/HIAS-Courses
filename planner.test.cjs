@@ -3,6 +3,28 @@ const assert=require('node:assert/strict');
 const P=require('./planner');
 const {preview}=require('./changes');
 const {cs,pt}=require('./courses');
+test('个人清单的三个筛选均排除课程，保留普通日程和过期待办',()=>{
+  const today='2026-11-02',entry=(kind,fields={})=>P.item({kind,date:today,title:kind,...fields});
+  const task=entry('task',{date:'2026-10-30'}),event=entry('event'),urgent=entry('event',{priority:2});
+  const done=entry('task',{done:true}),past=entry('event',{done:true});
+  const items=Object.freeze([task,P.seed().items[0],event,entry('course',{priority:2}),urgent,
+    done,entry('course',{done:true}),past]);
+  assert.deepEqual(P.personalItems(items,'all',today),[task,event,urgent,done,past]);
+  assert.deepEqual(P.personalItems(items,'open',today),[urgent,task]);
+  assert.deepEqual(P.personalItems(items,'done',today),[done,past]);
+});
+test('周表按课程着色，换教室、改优先级和增加时段不换色',()=>{
+  const items=P.seed().items,colors=new Map();
+  for(const e of items){
+    const tone=P.courseColor(e);
+    if(colors.has(e.title))assert.equal(tone,colors.get(e.title));
+    colors.set(e.title,tone);
+    assert.equal(P.courseColor({title:e.title,priority:2,done:true}),tone);
+  }
+  assert.equal(new Set(colors.values()).size,colors.size);
+  assert.equal(P.courseColor({title:'NLP'}),colors.get('自然语言处理'));
+  assert.equal(P.courseColor({title:' 新课 A ',series:'one'}),P.courseColor({title:'新课Ａ',series:'two'}));
+});
 test('每次课都符合原表，周日为第七天，跨年周连续',()=>{
   const plan=P.seed();
   assert.equal(plan.items.length,cs.reduce((n,c)=>n+c.weeks.length,0));

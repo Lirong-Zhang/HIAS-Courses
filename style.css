@@ -4,6 +4,7 @@
   --surface-3:#f1efe9;--soft:#f6e9e2;--brand:#b55336;--action:#a7492f;--alarm:#b52d34;--hero:#ecefe6;--pine:#41695b;
   --sky:#dd8e21;--rain:#36679a;--cloud:#889eab;--snow:var(--rain);--rain-strong:var(--rain);--warn:var(--brand);
   --lake:url("lake.svg");--radius:18px;--bottom:env(safe-area-inset-bottom,0px);
+  --bottom-max:max(var(--bottom),env(safe-area-max-inset-bottom,36px));
   font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","MiSans","Noto Sans CJK SC",sans-serif;
   color-scheme:light;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;color:var(--text);background:var(--bg)
 }
@@ -14,9 +15,12 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body,h1,h2,h3,p,form{margin:0}
-html{scroll-padding-bottom:100px}
+html{scroll-padding-bottom:calc(100px + var(--bottom-max))}
+html,body{min-height:100vh;min-height:100dvh;background:var(--bg)}
+html:fullscreen{overflow-y:auto}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body:has(dialog[open]){overflow:hidden}
-body{padding-bottom:calc(98px + var(--bottom))}
+body{padding-bottom:calc(98px + var(--bottom-max))}
 [hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:inherit;min-width:0}
 button,.file{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;padding:0;border-radius:9px;font-weight:500;touch-action:manipulation}
@@ -34,7 +38,7 @@ button:disabled{opacity:.48;cursor:default}
 .full{width:100%}
 .wrap{width:calc(100% - 32px);max-width:1160px;margin:auto}
 .top,.bar,.controls,.seg,.heading,.sheet-head,nav,h1,h2,#actions{display:flex;align-items:center}
-.top{min-height:60px;padding-top:env(safe-area-inset-top);gap:2px}
+.top{min-height:calc(60px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top);gap:2px}
 .top>.icon:last-of-type{margin-right:-8px}
 h1{font-size:19px;font-weight:680;gap:9px;letter-spacing:.01em;white-space:nowrap}
 h1 svg{height:28px;width:28px}
@@ -52,10 +56,15 @@ h3:first-child{margin-top:0}
 .seg{padding:3px;gap:2px;background:var(--surface-3);border-radius:11px}
 .seg button{color:var(--muted);min-width:35px;min-height:34px;font-size:14px;border-radius:8px;flex:1;white-space:nowrap}
 .seg .chosen{background:var(--card);color:var(--text);box-shadow:0 1px 4px #12110e14;font-weight:620}
-.controls{margin-right:-9px}
-.controls .icon{width:31px}
-.todayBtn{font-size:13px;color:var(--action);min-height:40px;min-width:38px}
-nav.mobile{position:fixed;bottom:0;left:0;z-index:5;justify-content:space-around;width:100%;height:calc(70px + var(--bottom));padding:5px 3% calc(5px + var(--bottom));background:var(--card);border-top:1px solid var(--line)}
+.controls{flex:none;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.controls button{height:46px;border-radius:12px;transition:background-color .15s}
+.controls .icon{width:46px;color:var(--body)}
+.controls .i{width:25px;height:25px;stroke-width:2.2}
+.todayBtn{font-size:14px;font-weight:650;color:var(--action);min-width:46px}
+.controls button:active,.weekTitle:active,.weekChoice:active{background:var(--soft);color:var(--action);transition:none}
+.controls .pressed{animation:highlightWeek .32s ease-out}
+/* 背景覆盖手势区，按钮始终在当前安全边距之上。 */
+nav.mobile{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) - var(--bottom-max));left:0;z-index:5;justify-content:space-around;width:100%;height:calc(70px + var(--bottom-max));padding:5px 3% calc(5px + var(--bottom-max));background:var(--bg);border-top:1px solid var(--line)}
 nav button{flex-direction:column;gap:3px;font-size:12px;width:19%;min-height:52px;color:var(--muted)}
 nav button.active{color:var(--action);font-weight:680}
 nav .i{width:23px;height:23px}
@@ -80,16 +89,22 @@ nav .plus span,.desktop{display:none}
 .dots{min-height:5px;display:flex;gap:3px;justify-content:center}
 .dots i,.track i,.eyebrow i{display:block;width:5px;height:5px;background:var(--marker);border-radius:50%}
 .selected .dots i{background:#fff}
-.sage{--marker:#649888;--tint:#e6f0e9;--tone:#225744}
-.blue{--marker:#6995c1;--tint:#e7eff9;--tone:#32577e}
-.ochre{--marker:#c89441;--tint:#fbefd8;--tone:#79531b}
-.rose{--marker:#c57564;--tint:#fae9e4;--tone:#8a3d2c}
-.violet{--marker:#9285bf;--tint:#efecf9;--tone:#55487c}
+.sage{--marker:#58917b;--tint:#d5ebdb;--tone:#1d553d}
+.blue{--marker:#648ec6;--tint:#dae8fd;--tone:#264e85}
+.ochre{--marker:#c89441;--tint:#fbe9c2;--tone:#78511b}
+.rose{--marker:#c57564;--tint:#f9dfd7;--tone:#883824}
+.violet{--marker:#9285bf;--tint:#e9e1fa;--tone:#554184}
+.aqua{--marker:#4998a5;--tint:#d4edf1;--tone:#1b5763}
+.berry{--marker:#b56588;--tint:#f7dfec;--tone:#803254}
+.olive{--marker:#8b9841;--tint:#e9eec9;--tone:#505a19}
 [data-theme=dark] .sage{--tint:#30473f;--tone:#bcdfcf}
 [data-theme=dark] .blue{--tint:#33475e;--tone:#c7dffb}
 [data-theme=dark] .ochre{--tint:#4f402e;--tone:#f3d59a}
 [data-theme=dark] .rose{--tint:#533b36;--tone:#fac7b8}
 [data-theme=dark] .violet{--tint:#443f56;--tone:#e0d6ff}
+[data-theme=dark] .aqua{--tint:#284952;--tone:#bde9ef}
+[data-theme=dark] .berry{--tint:#54384a;--tone:#f6c9df}
+[data-theme=dark] .olive{--tint:#424a30;--tone:#dae5a7}
 .hero{background:var(--hero);position:relative;isolation:isolate;overflow:hidden;align-items:flex-start;flex-direction:column;text-align:left;gap:6px;border-radius:var(--radius);min-height:137px;padding:19px 18px;color:var(--text)}
 .hero:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--lake) right bottom / 59% auto no-repeat}
 [data-theme=dark] .hero:before{opacity:.67;filter:saturate(.85) brightness(.86)}
@@ -135,7 +150,25 @@ nav .plus span,.desktop{display:none}
 .miniLine{background:var(--tint);color:var(--tone);font-size:11px;line-height:1.6;width:100%;text-align:left;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 3px}
 .dim{opacity:.55}
 .timetable{overflow:hidden}
-.timetable .heading{padding:7px 12px 0;margin-bottom:3px}
+.timetable .heading{padding:6px 12px 4px;gap:10px;margin:0;line-height:1.3}
+.timetable .weekTitle{margin:0;min-height:44px;font-size:17px;gap:2px;white-space:nowrap}
+.weekTitle .i{width:16px;height:16px;color:var(--action)}
+.timetable .weekRange{color:var(--body);white-space:nowrap}
+.timetable .weekStats{font-size:12px;text-wrap:balance}
+.timetable .zoom{min-height:44px;white-space:nowrap;flex:none}
+.weekChoice{display:grid;grid-template-columns:72px 106px 1fr;padding:10px 12px;min-height:52px;text-align:left;width:100%;font-size:14px}
+.weekChoice small{text-align:right;font-size:12px}
+.weekChoice[aria-pressed=true]{background:var(--soft);color:var(--action)}
+.weekChoice[aria-pressed=true] small{color:inherit}
+.timetable.forward{--shift:16px}
+.timetable.backward{--shift:-16px}
+@media(prefers-reduced-motion:no-preference){
+  .timetable:is(.forward,.backward) .gridscroll{animation:turnWeek .2s ease-out}
+  .timetable:is(.forward,.backward) .weekTitle{animation:highlightWeek .5s ease-out}
+  .controls button:active{transform:scale(.93)}
+}
+@keyframes turnWeek{from{transform:translateX(var(--shift));opacity:.57}}
+@keyframes highlightWeek{from{background:var(--soft);color:var(--action)}}
 .gridscroll{overflow-x:auto;position:relative}
 .schedule{display:grid;grid-template-columns:40px repeat(7,minmax(0,1fr));--step:42px;--axis-bg:var(--card);padding-bottom:3px}
 .schedule.wide{min-width:755px;--step:49px}
@@ -148,13 +181,23 @@ nav .plus span,.desktop{display:none}
 .axis span{display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1.15;font-size:12px}
 .axis small{font-size:10px}
 .selectedCol{background-color:color-mix(in srgb,var(--soft) 48%,transparent)}
-.block{margin:2px 1px;padding:3px 2px;display:flex;flex-direction:column;gap:3px;align-items:center;overflow:hidden;overflow-wrap:anywhere;background:var(--tint);color:var(--tone);font-size:12px;border-radius:7px;line-height:1.25}
-.block b{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
-.block small{display:none;font-size:12px;color:inherit}
+.block{margin:2px 1px;padding:3px 1px;flex-direction:column;gap:5px;overflow:hidden;overflow-wrap:anywhere;background:var(--tint);color:var(--tone);font-size:12px;border-radius:7px;line-height:1.3}
+.block b,.block .room{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;text-wrap:balance}
+.block b{-webkit-line-clamp:3;font-weight:670}
+.block small{font-size:12px;color:inherit}
+.block .room{-webkit-line-clamp:2;font-size:clamp(9.5px,2.75vw,12px);font-weight:500;flex:none;letter-spacing:-.3px}
+.block .hall{-webkit-line-clamp:3;text-wrap:wrap}
+.block .hall span{white-space:nowrap}
+.block.onePeriod{gap:1px;padding-block:1px}
+.block.onePeriod b,.block.onePeriod .room{-webkit-line-clamp:1}
+.block.onePeriod:has(.urgency){gap:0;font-size:10px;line-height:1.12}
+.block.onePeriod small{font-size:10px}
+.schedule .urgency{font-size:10px;line-height:1.2;font-weight:650;color:var(--tone);background:var(--tint);border-radius:4px;padding:1px 4px}
+.block.onePeriod .urgency{padding-block:0}
 .extras{min-width:0;padding:2px}
 .extras button{min-height:30px;margin-bottom:2px}
 .wide .block{padding:5px;font-size:14px;gap:2px}
-.wide .block small{display:block}
+.wide .block .room{font-size:12px}
 .single{max-width:720px;margin:14px auto}
 .single .seg{margin:14px 0}
 .hint{line-height:1.65;margin:10px 0}
@@ -167,8 +210,8 @@ dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:#16161960}
 .sheet-head{padding:12px 13px 10px 20px;justify-content:space-between;flex:none}
 .sheet-head h2{font-size:19px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#body{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px calc(18px + var(--bottom));overflow-wrap:anywhere}
-#actions{padding:12px 20px calc(14px + var(--bottom));gap:10px;border-top:1px solid var(--line);flex:none}
+#body{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 18px;overflow-wrap:anywhere}
+#actions{padding:12px 20px 14px;gap:10px;border-top:1px solid var(--line);flex:none}
 #actions:empty{display:none}
 #actions button{flex:1}
 #actions .danger{flex:none}
@@ -201,14 +244,30 @@ details .sec{padding:3px 0}
 #toast{position:fixed;bottom:calc(84px + var(--bottom));left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);z-index:10;max-width:90%;width:max-content;border-radius:12px;font-size:14px;padding:10px 16px}
 #toast button{margin-left:15px;text-decoration:underline;padding:4px 7px}
 #error,#notice{font-size:14px;color:var(--alarm);padding:10px 18px}
+@media(max-width:579px){
+  dialog{width:100%;padding-bottom:var(--bottom);background:var(--bg)}
+  dialog input:not(.quickTitle),dialog select,dialog textarea{background-color:var(--card)}
+  .layout.week{margin-inline:-6px}
+  .bar .seg button{min-width:33px;min-height:38px}
+}
+@media(max-width:405px){
+  .monthTitle span{display:none}
+  .timetable .heading{gap:7px;padding-inline:9px}
+}
 @media(max-width:365px){
   .wrap{width:calc(100% - 20px)}
   .top{gap:0}.top>.icon{width:37px}
-  .bar{gap:3px}.bar .seg button{min-width:30px}.controls .icon{width:27px}
+  .bar{gap:3px}.bar .seg button{min-width:30px}
+  .controls button{height:44px;min-width:44px}.controls .icon{width:44px}
+  .layout.week{margin-inline:-5px}
+  .timetable .weekTitle{font-size:15px}
+  .weekChoice{grid-template-columns:58px 92px 1fr;font-size:13px;padding-inline:7px}
   .monthTitle{gap:3px}.monthTitle b{font-size:21px}.monthTitle span{font-size:12px}
   .hero{padding-left:14px}.heading{gap:6px}.heading span{font-size:12px}
   .agenda,.focus,.single{padding:10px}
   .schedule{grid-template-columns:36px repeat(7,minmax(0,1fr))}
+  .schedule:not(.wide) .block .room{font-size:clamp(9px,2.7vw,10px);letter-spacing:-.45px}
+  .schedule:not(.wide) .block .hall{letter-spacing:-.65px}
   .block{font-size:11px}.pair{gap:7px}.pair select{font-size:13px}
   #body{padding-inline:14px}
 }
@@ -221,14 +280,12 @@ details .sec{padding:3px 0}
   .heroMeta{font-size:15px}
   .heading{margin-bottom:12px}
   .seg button{min-width:50px}
-  .controls .icon{width:42px}
   .bar{margin:14px 0 20px;gap:18px;justify-content:flex-start}
   .controls{order:1;margin:auto 0}
   .bar .seg{order:2;margin-left:auto}
   dialog{margin:auto;border-radius:20px}
   .monthKey{min-height:111px;padding:7px 4px}
   .block{font-size:13px}
-  .block small:first-of-type{display:block}
   .miniLine{font-size:12px}
 }
 @media(min-width:860px){
@@ -244,7 +301,7 @@ details .sec{padding:3px 0}
   .top>.icon,.top>.primary{order:2}
   .bar{margin:24px 0 20px}
   .monthTitle b{font-size:30px}.monthTitle span{font-size:16px}
-  .todayBtn{border:1px solid var(--rim);background:var(--card);color:var(--body);min-width:65px}
+  .todayBtn{min-width:65px}
   .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(308px,31%);gap:22px}
   .main,aside{gap:18px}
   .mini{display:block}.mini .dayKey{font-size:14px;min-height:42px;border-radius:10px}
@@ -262,8 +319,12 @@ details .sec{padding:3px 0}
   .schedule{--step:44px;grid-template-columns:48px repeat(7,minmax(0,1fr))}
   .axis small{font-size:11px}.timetable .heading{padding:10px 20px 0}
   .block{margin:3px;padding:6px;text-align:left;align-items:flex-start;font-size:14px;gap:4px}
-  .block small{display:block}
   #toast{bottom:30px}
+}
+@media(min-width:860px) and (max-width:1120px){
+  .schedule:not(.wide) .compactTitle{display:inline}
+  .schedule:not(.wide) .longTitle{display:none}
+  .schedule:not(.wide) .block{font-size:13px;padding:3px 2px;margin:2px;text-align:center;align-items:center}
 }
 @media(hover:hover){
   .icon:hover,.slot:hover,nav button:hover,.dayKey:not(.selected):hover,.lineBtn:hover,.bookRow:hover,.monthKey:hover{background-color:var(--surface-3)}
@@ -271,7 +332,7 @@ details .sec{padding:3px 0}
 }
 @media print{header,nav,.seg,.controls,.link,.icon,.hero,.mini,#toast{display:none!important}body{padding:0}.layout{display:block}.surface{break-inside:avoid}.gridscroll{overflow:visible}.schedule.wide{min-width:0}}
 
-/* 所有视图共用优先级色。单独的课程库仍按学科区分。 */
+/* 周表和课程库按学科区分。待办、日程及详情按优先级着色。 */
 .level0{--marker:#5e8c83;--tint:#e4f0eb;--tone:#224f47}
 .level1{--marker:#bf751a;--tint:#ffe5ae;--tone:#704108}
 .level2{--marker:#c64237;--tint:#ffc9c1;--tone:#86271e}

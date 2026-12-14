@@ -100,11 +100,32 @@ const Planner = (() => {
   function compare(a,b) {
     return a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || b.priority-a.priority || a.title.localeCompare(b.title,'zh');
   }
+  function personalItems(items,filter,today) {
+    const list=items.filter(e=>e.kind==='task'||e.kind==='event');
+    if(filter==='done')return list.filter(e=>e.done);
+    if(filter==='open')return list.filter(e=>!e.done&&(e.kind==='task'||e.priority>0&&e.date>=today))
+      .sort((a,b)=>b.priority-a.priority||compare(a,b));
+    return list;
+  }
+  const palette={nlp:'sage',arch:'violet',db:'blue',tennis:'ochre',hpc:'rose',marx:'berry',dialectic:'aqua',startup:'olive'};
+  const normalized=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+  const catalogByName=new Map(cs.map(c=>[normalized(c.name),c.id]));
+  catalogByName.set('nlp','nlp');
+  const swatches=Object.values(palette);
+  function courseColor(e){
+    // 同名课程跨时段、跨学期保持同色，新增或删除其他课程不影响现有颜色。
+    const name=normalized(e.title);
+    const key=catalogByName.get(name)||e.catalog;
+    if(key&&palette[key])return palette[key];
+    let hash=0;
+    for(const ch of name)hash=(Math.imul(hash,31)+ch.codePointAt(0))>>>0;
+    return swatches[hash%swatches.length];
+  }
   function periods(e){
     const from=Object.keys(pt).find(n=>pt[n][0]===e.start);
     const to=Object.keys(pt).find(n=>pt[n][1]===e.end);
     return from && to ? [+from,+to] : null;
   }
-  return {pad,now,days,weekday,monday,month,first,termOn,validate,validDate,uid,item,addCourse,seed,compare,periods};
+  return {pad,now,days,weekday,monday,month,first,termOn,validate,validDate,uid,item,addCourse,seed,compare,personalItems,courseColor,periods};
 })();
 if(typeof module!=='undefined') module.exports=Planner;

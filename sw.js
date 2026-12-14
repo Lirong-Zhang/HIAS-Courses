@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-schedule-v17';
+const CACHE_NAME = 'my-schedule-v18';
 const files = ['./','./index.html','./style.css','./courses.js','./planner.js','./changes.js',
   './channel.js','./merge.js','./sync-ui.js','./quick.js',
   './weather.css','./weather.js','./syllabus.js','./lake.svg','./app.js','./manifest.webmanifest',
